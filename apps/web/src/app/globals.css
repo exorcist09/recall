@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-canvas: 36 20% 97%;
+  --bg-surface: 0 0% 100%;
+  --bg-subtle: 36 14% 93%;
+  --text-primary: 24 10% 10%;
+  --text-muted: 24 6% 42%;
+  --accent: 174 75% 26%;
+  --accent-foreground: 0 0% 100%;
+  --border-default: 30 12% 86%;
+  --danger: 0 72% 48%;
+}
+
+html,
+body {
+  height: 100%;
+  background-color: hsl(var(--bg-canvas));
+  color: hsl(var(--text-primary));
+}
+
+*:focus-visible {
+  outline: 2px solid hsl(var(--accent));
+  outline-offset: 2px;
+}

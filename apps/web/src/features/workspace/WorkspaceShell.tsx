@@ -1,0 +1,280 @@
+'use client';
+
+import {
+  Bookmark,
+  BookOpen,
+  FolderPlus,
+  Folders,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Search,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useCurrentUser, useLogout } from '@/hooks/useAuth';
+import { useBookmarks, useDeleteBookmark } from '@/hooks/useBookmarks';
+import { useDocuments } from '@/hooks/useDocuments';
+import { useCreateFolder, useDeleteFolder, useFolders } from '@/hooks/useFolders';
+import { useWorkspaceStore, type WorkspaceTab } from '@/stores/useWorkspaceStore';
+import { AiAssistantPanel } from '../ai/AiAssistantPanel';
+import { DashboardOverview } from '../dashboard/DashboardOverview';
+import { DocumentList } from '../documents/DocumentList';
+import { UploadDialog } from '../documents/UploadDialog';
+import { SearchPanel } from '../search/SearchPanel';
+
+const NAV_ITEMS: Array<{ id: WorkspaceTab; label: string; icon: typeof LayoutDashboard }> = [
+  { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
+  { id: 'library', label: 'Library', icon: BookOpen },
+  { id: 'search', label: 'Search', icon: Search },
+  { id: 'assistant', label: 'AI Assistant', icon: MessageSquare },
+  { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark },
+];
+
+export function WorkspaceShell() {
+  const router = useRouter();
+  const { data: user, isLoading: userLoading } = useCurrentUser();
+  const logout = useLogout();
+  const {
+    activeTab,
+    setActiveTab,
+    selectedFolderId,
+    setSelectedFolderId,
+    uploadModalOpen,
+    setUploadModalOpen,
+    mobileNavOpen,
+    setMobileNavOpen,
+  } = useWorkspaceStore();
+
+  const folders = useFolders();
+  const createFolder = useCreateFolder();
+  const deleteFolder = useDeleteFolder();
+  const documents = useDocuments({ folderId: selectedFolderId });
+  const bookmarks = useBookmarks();
+  const deleteBookmark = useDeleteBookmark();
+
+  const [newFolderName, setNewFolderName] = useState('');
+
+  if (userLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-muted">
+        Loading workspace...
+      </div>
+    );
+  }
+
+  if (!user) {
+    router.replace('/login');
+    return null;
+  }
+
+  const handleCreateFolder = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!newFolderName.trim()) return;
+    await createFolder.mutateAsync({ name: newFolderName.trim() });
+    setNewFolderName('');
+  };
+
+  const handleSignOut = async () => {
+    await logout.mutateAsync();
+    router.replace('/login');
+  };
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col justify-between p-4">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-accent">Recall</p>
+            <p className="text-xs text-muted">{user.name}</p>
+          </div>
+        </div>
+
+        <nav aria-label="Workspace sections" className="space-y-1">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                  active ? 'bg-accent text-accent-foreground' : 'text-ink hover:bg-subtle'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="space-y-2 border-t border-border pt-4">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+              <Folders className="h-3.5 w-3.5" /> Folders
+            </span>
+          </div>
+
+          <button
+            onClick={() => {
+              setSelectedFolderId(null);
+              setActiveTab('library');
+            }}
+            className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs ${
+              selectedFolderId === null ? 'bg-subtle font-semibold text-ink' : 'text-muted hover:text-ink'
+            }`}
+          >
+            <span>All documents</span>
+          </button>
+
+          <ul className="space-y-1">
+            {(folders.data ?? []).map((folder) => (
+              <li key={folder.id} className="flex items-center justify-between gap-1">
+                <button
+                  onClick={() => {
+                    setSelectedFolderId(folder.id);
+                    setActiveTab('library');
+                  }}
+                  className={`flex flex-1 items-center justify-between truncate rounded-md px-2.5 py-1.5 text-xs ${
+                    selectedFolderId === folder.id
+                      ? 'bg-subtle font-semibold text-ink'
+                      : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  <span className="truncate">{folder.name}</span>
+                  <span className="text-[11px]">{folder.documentCount ?? 0}</span>
+                </button>
+                <button
+                  onClick={() => {
+                    if (selectedFolderId === folder.id) setSelectedFolderId(null);
+                    deleteFolder.mutate(folder.id);
+                  }}
+                  aria-label={`Delete folder ${folder.name}`}
+                  className="p-1 text-muted hover:text-danger"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          <form onSubmit={handleCreateFolder} className="flex gap-1.5 pt-1">
+            <Input
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              placeholder="New folder"
+              aria-label="New folder name"
+              className="h-8 text-xs"
+            />
+            <Button type="submit" size="icon" variant="outline" className="h-8 w-8 shrink-0" aria-label="Create folder">
+              <FolderPlus className="h-3.5 w-3.5" />
+            </Button>
+          </form>
+        </div>
+      </div>
+
+      <Button variant="outline" size="sm" onClick={handleSignOut} className="w-full justify-start">
+        <LogOut className="h-4 w-4" /> Sign out
+      </Button>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-canvas">
+      <aside className="hidden w-64 shrink-0 border-r border-border bg-surface md:block">
+        {sidebarContent}
+      </aside>
+
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-40 flex md:hidden">
+          <div className="w-64 border-r border-border bg-surface">{sidebarContent}</div>
+          <button
+            aria-label="Close navigation"
+            className="flex-1 bg-stone-950/30"
+            onClick={() => setMobileNavOpen(false)}
+          />
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu className="h-4 w-4" />
+            </Button>
+            <h1 className="text-base font-semibold capitalize text-ink">{activeTab}</h1>
+          </div>
+
+          <Button size="sm" onClick={() => setUploadModalOpen(true)}>
+            <Upload className="h-4 w-4" /> Upload PDF
+          </Button>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6">
+          {activeTab === 'dashboard' && (
+            <DashboardOverview onUploadClick={() => setUploadModalOpen(true)} />
+          )}
+
+          {activeTab === 'library' && (
+            <DocumentList
+              documents={documents.data ?? []}
+              isLoading={documents.isLoading}
+              onUploadClick={() => setUploadModalOpen(true)}
+            />
+          )}
+
+          {activeTab === 'search' && <SearchPanel folderId={selectedFolderId} />}
+
+          {activeTab === 'assistant' && <AiAssistantPanel />}
+
+          {activeTab === 'bookmarks' && (
+            <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+              {(bookmarks.data ?? []).map((b) => (
+                <li key={b.id} className="flex items-center justify-between gap-3 p-4">
+                  <Link
+                    href={`/documents/${b.documentId}${b.pageNumber ? `?page=${b.pageNumber}` : ''}`}
+                    className="text-sm font-medium text-ink hover:text-accent hover:underline"
+                  >
+                    {b.label || b.documentTitle || 'Bookmarked document'}
+                    {b.pageNumber ? ` (Page ${b.pageNumber})` : ''}
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Remove bookmark"
+                    onClick={() => deleteBookmark.mutate(b.id)}
+                  >
+                    <Trash2 className="h-4 w-4 text-muted hover:text-danger" />
+                  </Button>
+                </li>
+              ))}
+              {bookmarks.data?.length === 0 && (
+                <li className="p-8 text-center text-sm text-muted">No bookmarks saved yet.</li>
+              )}
+            </ul>
+          )}
+        </main>
+      </div>
+
+      <UploadDialog
+        open={uploadModalOpen}
+        onOpenChange={setUploadModalOpen}
+        folders={folders.data ?? []}
+        defaultFolderId={selectedFolderId}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,228 @@
+'use client';
+
+import { ArrowLeft, Bookmark, MessageSquare, StickyNote, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { useState, type FormEvent } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useAskAssistant } from '@/hooks/useAi';
+import { useCreateBookmark } from '@/hooks/useBookmarks';
+import {
+  useAnnotations,
+  useCreateAnnotation,
+  useDeleteAnnotation,
+  useDocumentDetail,
+} from '@/hooks/useDocuments';
+import { PdfViewer } from './PdfViewer';
+
+export function DocumentWorkspace({
+  documentId,
+  initialPage = 1,
+}: {
+  documentId: string;
+  initialPage?: number;
+}) {
+  const { data: doc, isLoading, error } = useDocumentDetail(documentId);
+  const [pageNumber, setPageNumber] = useState(Math.max(1, initialPage));
+  const [sideTab, setSideTab] = useState<'ocr' | 'notes' | 'ai'>('ocr');
+  const [noteInput, setNoteInput] = useState('');
+  const [question, setQuestion] = useState('');
+  const [docAnswer, setDocAnswer] = useState<string | null>(null);
+
+  const annotations = useAnnotations(documentId, pageNumber);
+  const createAnnotation = useCreateAnnotation(documentId);
+  const deleteAnnotation = useDeleteAnnotation(documentId);
+  const bookmark = useCreateBookmark();
+  const askAi = useAskAssistant();
+
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-7xl space-y-4 p-6">
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-[70vh] w-full" />
+      </div>
+    );
+  }
+
+  if (error || !doc) {
+    return (
+      <div className="mx-auto max-w-2xl p-8 text-center">
+        <p className="text-sm text-danger">Unable to load this document.</p>
+        <Button variant="outline" className="mt-4" asChild>
+          <Link href="/">Back to workspace</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const currentPage = doc.pages.find((p) => p.pageNumber === pageNumber);
+
+  const handleAddNote = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!noteInput.trim()) return;
+    await createAnnotation.mutateAsync({ pageNumber, content: noteInput.trim() });
+    setNoteInput('');
+  };
+
+  const handleAskDoc = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!question.trim()) return;
+    const res = await askAi.mutateAsync({ question: question.trim(), documentId });
+    setDocAnswer(res.assistantMessage.content);
+    setQuestion('');
+  };
+
+  return (
+    <div className="flex h-screen flex-col">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Button variant="ghost" size="icon" asChild aria-label="Back to workspace">
+            <Link href="/">
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+          </Button>
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-semibold text-ink">{doc.title}</h1>
+            <p className="text-xs text-muted">
+              {doc.pageCount || '?'} pages · Status: {doc.status}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Badge variant={doc.status === 'COMPLETED' ? 'accent' : 'default'}>{doc.status}</Badge>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              bookmark.mutate({
+                documentId: doc.id,
+                pageNumber,
+                label: `${doc.title} (p. ${pageNumber})`,
+              })
+            }
+          >
+            <Bookmark className="h-3.5 w-3.5" /> Bookmark page {pageNumber}
+          </Button>
+        </div>
+      </header>
+
+      <div className="grid flex-1 grid-cols-1 gap-4 overflow-hidden p-4 lg:grid-cols-12">
+        <section className="h-[60vh] lg:col-span-8 lg:h-full">
+          <PdfViewer
+            signedUrl={doc.signedUrl}
+            previewUrl={currentPage?.previewUrl}
+            pageNumber={pageNumber}
+            totalPages={doc.pageCount}
+            onPageChange={setPageNumber}
+          />
+        </section>
+
+        <aside className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-surface lg:col-span-4">
+          <div className="flex border-b border-border" role="tablist">
+            {[
+              { id: 'ocr', label: 'OCR Text' },
+              { id: 'notes', label: 'Notes' },
+              { id: 'ai', label: 'Ask Doc' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                role="tab"
+                aria-selected={sideTab === tab.id}
+                onClick={() => setSideTab(tab.id as typeof sideTab)}
+                className={`flex-1 px-3 py-2.5 text-xs font-medium transition-colors ${
+                  sideTab === tab.id
+                    ? 'border-b-2 border-accent text-accent'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex-1 overflow-auto p-4">
+            {sideTab === 'ocr' && (
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted">
+                  Extracted text for page {pageNumber}
+                  {currentPage?.ocrConfidence != null
+                    ? ` (${Math.round(currentPage.ocrConfidence)}% confidence)`
+                    : ''}
+                </p>
+                <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-ink">
+                  {currentPage?.ocrText || 'No OCR text available yet for this page.'}
+                </pre>
+              </div>
+            )}
+
+            {sideTab === 'notes' && (
+              <div className="space-y-4">
+                <form onSubmit={handleAddNote} className="flex gap-2">
+                  <Input
+                    value={noteInput}
+                    onChange={(e) => setNoteInput(e.target.value)}
+                    placeholder={`Add note on page ${pageNumber}...`}
+                    aria-label="Page annotation"
+                  />
+                  <Button type="submit" size="sm" disabled={createAnnotation.isPending}>
+                    <StickyNote className="h-3.5 w-3.5" /> Save
+                  </Button>
+                </form>
+
+                <ul className="space-y-2">
+                  {(annotations.data ?? []).map((note) => (
+                    <li
+                      key={note.id}
+                      className="flex items-start justify-between gap-2 rounded-md border border-border bg-canvas p-3 text-xs"
+                    >
+                      <p className="text-ink">{note.content}</p>
+                      <button
+                        onClick={() => deleteAnnotation.mutate(note.id)}
+                        aria-label="Delete note"
+                        className="text-muted hover:text-danger"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                  {annotations.data?.length === 0 && (
+                    <p className="text-xs text-muted">No notes on page {pageNumber} yet.</p>
+                  )}
+                </ul>
+              </div>
+            )}
+
+            {sideTab === 'ai' && (
+              <div className="space-y-4">
+                <form onSubmit={handleAskDoc} className="space-y-2">
+                  <Input
+                    value={question}
+                    onChange={(e) => setQuestion(e.target.value)}
+                    placeholder="Ask a question about this PDF..."
+                    aria-label="Ask AI about document"
+                  />
+                  <Button type="submit" size="sm" className="w-full" disabled={askAi.isPending}>
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    {askAi.isPending ? 'Thinking...' : 'Ask about this document'}
+                  </Button>
+                </form>
+
+                {docAnswer && (
+                  <Card>
+                    <CardContent className="whitespace-pre-wrap text-xs leading-relaxed">
+                      {docAnswer}
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
