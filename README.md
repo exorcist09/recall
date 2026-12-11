@@ -1,22 +1,14 @@
 # Recall
 
-Recall is a TypeScript-first document intelligence and retrieval workspace for scanned PDFs. It combines private Supabase Storage, Supabase PostgreSQL with `pgvector` and full-text search, BullMQ/Redis background OCR workers, and Gemini-powered RAG with page-level citations.
+Recall is a TypeScript-first document intelligence and retrieval workspace for scanned PDFs. It combines private Supabase Storage, Supabase PostgreSQL with `pgvector` and full-text search, BullMQ/Redis background OCR workers, and AI-powered RAG with page-level citations.
 
-## Stack
-
-- **Frontend:** Next.js, TypeScript, Tailwind CSS, shadcn/ui, Zustand, TanStack Query, React Hook Form, Zod, PDF.js
-- **Backend:** Node.js, Express.js, TypeScript, Prisma ORM, JWT, Multer
-- **Database & Storage:** Supabase PostgreSQL, `pgvector`, Supabase Storage (private bucket)
-- **Queue & OCR:** Redis (Docker Compose), BullMQ, Tesseract.js, Sharp
-- **AI / RAG:** Gemini API, LangChain.js
 
 ## Prerequisites
 
 - [Bun](https://bun.sh/) (`>= 1.2`)
 - [Node.js](https://nodejs.org/) (`>= 20`)
 - [Docker](https://www.docker.com/) & Docker Compose
-- A Supabase project with PostgreSQL (`pgvector` enabled) and a private Storage bucket named `recall-documents`
-- A Gemini API key
+
 
 ## Setup
 

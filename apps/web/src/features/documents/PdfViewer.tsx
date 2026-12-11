@@ -92,7 +92,7 @@ export function PdfViewer({
   const effectiveTotal = Math.max(numPages, totalPages, 1);
 
   return (
-    <div className="flex h-full flex-col rounded-lg border border-border bg-surface">
+    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
         <div className="flex items-center gap-1.5">
           <Button
@@ -139,8 +139,8 @@ export function PdfViewer({
         </div>
       </div>
 
-      <div className="flex-1 overflow-auto bg-subtle p-4">
-        <div className="mx-auto flex min-h-full items-start justify-center">
+      <div className="min-h-0 min-w-0 flex-1 overflow-auto bg-subtle p-4">
+        <div className="flex min-h-full w-max min-w-full items-start justify-center">
           {renderError && previewUrl ? (
             <img
               src={previewUrl}

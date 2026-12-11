@@ -154,7 +154,7 @@ export function DocumentWorkspace({
       </header>
 
       <div className="grid flex-1 grid-cols-1 gap-4 overflow-hidden p-4 lg:grid-cols-12">
-        <section className="h-[60vh] lg:col-span-8 lg:h-full">
+        <section className="h-[60vh] min-h-0 min-w-0 lg:col-span-8 lg:h-full">
           <PdfViewer
             signedUrl={doc.signedUrl}
             previewUrl={currentPage?.previewUrl}
