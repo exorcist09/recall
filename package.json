@@ -1,0 +1,15 @@
+{
+  "name": "recall",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "db:up": "docker compose up -d",
+    "db:push": "npx --prefix backend prisma db push --schema backend/prisma/schema.prisma",
+    "dev:processor": "processor/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir processor --host 127.0.0.1 --port 47822",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:desktop": "npm --prefix desktop run dev",
+    "build": "npm --prefix backend run build && npm --prefix desktop run build",
+    "test:backend": "npm --prefix backend test",
+    "test:processor": "processor/.venv/Scripts/python.exe -m pytest processor/tests -v"
+  }
+}
