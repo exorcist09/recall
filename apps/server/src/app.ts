@@ -6,6 +6,10 @@ import { getEnv } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createApiRateLimiter } from './middleware/rateLimiter.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { bookmarksRouter } from './modules/bookmarks/bookmarks.routes.js';
+import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
+import { documentsRouter } from './modules/documents/documents.routes.js';
+import { foldersRouter } from './modules/folders/folders.routes.js';
 
 export function createApp(): Express {
   const env = getEnv();
@@ -37,6 +41,10 @@ export function createApp(): Express {
   });
 
   app.use('/api/v1/auth', authRouter);
+  app.use('/api/v1/documents', documentsRouter);
+  app.use('/api/v1/folders', foldersRouter);
+  app.use('/api/v1/bookmarks', bookmarksRouter);
+  app.use('/api/v1/dashboard', dashboardRouter);
 
   app.use((_req, res) => {
     res.status(404).json({
