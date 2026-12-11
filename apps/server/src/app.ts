@@ -5,11 +5,13 @@ import helmet from 'helmet';
 import { getEnv } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createApiRateLimiter } from './middleware/rateLimiter.js';
+import { aiRouter } from './modules/ai/ai.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { bookmarksRouter } from './modules/bookmarks/bookmarks.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { documentsRouter } from './modules/documents/documents.routes.js';
 import { foldersRouter } from './modules/folders/folders.routes.js';
+import { searchRouter } from './modules/search/search.routes.js';
 
 export function createApp(): Express {
   const env = getEnv();
@@ -45,6 +47,8 @@ export function createApp(): Express {
   app.use('/api/v1/folders', foldersRouter);
   app.use('/api/v1/bookmarks', bookmarksRouter);
   app.use('/api/v1/dashboard', dashboardRouter);
+  app.use('/api/v1/search', searchRouter);
+  app.use('/api/v1/ai', aiRouter);
 
   app.use((_req, res) => {
     res.status(404).json({
