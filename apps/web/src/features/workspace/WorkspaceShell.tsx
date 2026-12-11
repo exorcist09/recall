@@ -6,6 +6,7 @@ import {
   FolderPlus,
   Folders,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Menu,
   MessageSquare,
@@ -77,9 +78,14 @@ export function WorkspaceShell() {
 
   const handleCreateFolder = async (e: FormEvent) => {
     e.preventDefault();
-    if (!newFolderName.trim()) return;
-    await createFolder.mutateAsync({ name: newFolderName.trim() });
+    const trimmed = newFolderName.trim();
+    if (!trimmed || createFolder.isPending) return;
     setNewFolderName('');
+    try {
+      await createFolder.mutateAsync({ name: trimmed });
+    } catch {
+      setNewFolderName(trimmed);
+    }
   };
 
   const handleSignOut = async () => {
@@ -157,10 +163,15 @@ export function WorkspaceShell() {
                     if (selectedFolderId === folder.id) setSelectedFolderId(null);
                     deleteFolder.mutate(folder.id);
                   }}
+                  disabled={deleteFolder.isPending && deleteFolder.variables === folder.id}
                   aria-label={`Delete folder ${folder.name}`}
-                  className="p-1 text-muted hover:text-danger"
+                  className="p-1 text-muted hover:text-danger disabled:opacity-50"
                 >
-                  <Trash2 className="h-3 w-3" />
+                  {deleteFolder.isPending && deleteFolder.variables === folder.id ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3 w-3" />
+                  )}
                 </button>
               </li>
             ))}
@@ -173,9 +184,21 @@ export function WorkspaceShell() {
               placeholder="New folder"
               aria-label="New folder name"
               className="h-8 text-xs"
+              disabled={createFolder.isPending}
             />
-            <Button type="submit" size="icon" variant="outline" className="h-8 w-8 shrink-0" aria-label="Create folder">
-              <FolderPlus className="h-3.5 w-3.5" />
+            <Button
+              type="submit"
+              size="icon"
+              variant="outline"
+              className="h-8 w-8 shrink-0"
+              aria-label={createFolder.isPending ? 'Creating folder' : 'Create folder'}
+              disabled={createFolder.isPending || !newFolderName.trim()}
+            >
+              {createFolder.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FolderPlus className="h-3.5 w-3.5" />
+              )}
             </Button>
           </form>
         </div>

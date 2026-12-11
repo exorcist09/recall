@@ -58,7 +58,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         <div className="space-y-2 text-center">
           <RecallLogo size="lg" centered />
           <h1 className="text-2xl font-semibold tracking-tight text-ink">
-            {isRegister ? 'Create your workspace' : 'Sign in to Recall'}
+            {isRegister ? 'Create your workspace' : 'Sign in'}
           </h1>
           <p className="text-sm text-muted">
             {isRegister

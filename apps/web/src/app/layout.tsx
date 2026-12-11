@@ -9,6 +9,11 @@ const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono' });
 export const metadata: Metadata = {
   title: 'Recall',
   description: 'Searchable OCR PDF archive and citation-backed AI research assistant.',
+  icons: {
+    icon: '/recall-favicon.png',
+    shortcut: '/recall-favicon.png',
+    apple: '/recall-favicon.png',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

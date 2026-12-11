@@ -124,7 +124,7 @@ export function AiAssistantPanel() {
             </div>
           ) : !hasVisibleMessages ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
-              <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-accent/15 text-accent ring-1 ring-accent/25">
+              <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-full  text-accent ">
                 <Sparkles className="h-5 w-5" />
               </span>
               <p className="text-sm font-semibold text-ink">Ask Recall Assistant</p>
