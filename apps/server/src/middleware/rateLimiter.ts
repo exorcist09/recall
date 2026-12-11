@@ -1,19 +1,55 @@
 import rateLimit from 'express-rate-limit';
 import { RedisStore } from 'rate-limit-redis';
 import { Redis } from 'ioredis';
-import { getEnv } from '../config/env.js';
+import { resolveRedisUrl } from '../config/env.js';
 
 let redisClient: Redis | null = null;
+let readyPromise: Promise<void> | null = null;
+
+function ensureRedisReady(client: Redis): Promise<void> {
+  if (client.status === 'ready') return Promise.resolve();
+  if (readyPromise) return readyPromise;
+
+  readyPromise = new Promise<void>((resolve, reject) => {
+    const cleanup = () => {
+      client.off('ready', onReady);
+      client.off('error', onError);
+      readyPromise = null;
+    };
+    const onReady = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = (err: Error) => {
+      cleanup();
+      reject(err);
+    };
+
+    client.once('ready', onReady);
+    client.once('error', onError);
+
+    if (client.status === 'wait') {
+      client.connect().catch((err: Error) => {
+        cleanup();
+        reject(err);
+      });
+    }
+  });
+
+  return readyPromise;
+}
 
 function createRedisStore(prefix: string) {
   if (process.env.NODE_ENV === 'test') return undefined;
 
   try {
     if (!redisClient) {
-      redisClient = new Redis(getEnv().REDIS_URL, {
+      redisClient = new Redis(resolveRedisUrl(), {
         maxRetriesPerRequest: 1,
         enableOfflineQueue: false,
         lazyConnect: true,
+        connectTimeout: 5000,
+        commandTimeout: 3000,
       });
       redisClient.on('error', () => {
         // Avoid crashing on transient Redis disconnect; rate limiter falls back cleanly
@@ -24,9 +60,7 @@ function createRedisStore(prefix: string) {
     return new RedisStore({
       prefix,
       sendCommand: async (...args: string[]) => {
-        if (client.status === 'wait') {
-          await client.connect().catch(() => undefined);
-        }
+        await ensureRedisReady(client);
         return client.call(...(args as [string, ...string[]])) as Promise<
           boolean | number | string | Array<boolean | number | string>
         >;

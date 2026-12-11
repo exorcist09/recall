@@ -7,7 +7,7 @@ const sans = Inter({ subsets: ['latin'], variable: '--font-sans' });
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono' });
 
 export const metadata: Metadata = {
-  title: 'Recall — Document Intelligence & OCR Archive',
+  title: 'Recall',
   description: 'Searchable OCR PDF archive and citation-backed AI research assistant.',
 };
 

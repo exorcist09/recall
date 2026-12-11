@@ -1,5 +1,5 @@
 import { Queue } from 'bullmq';
-import { getEnv } from '../config/env.js';
+import { resolveRedisUrl } from '../config/env.js';
 
 export const OCR_QUEUE_NAME = 'recall-ocr';
 
@@ -12,12 +12,13 @@ export interface OcrJobPayload {
 let ocrQueue: Queue<OcrJobPayload> | null = null;
 
 export function getRedisConnectionOptions() {
-  const url = new URL(getEnv().REDIS_URL);
+  const url = new URL(resolveRedisUrl());
   return {
     host: url.hostname,
     port: Number(url.port || 6379),
     ...(url.username ? { username: decodeURIComponent(url.username) } : {}),
     ...(url.password ? { password: decodeURIComponent(url.password) } : {}),
+    ...(url.protocol === 'rediss:' ? { tls: {} } : {}),
     maxRetriesPerRequest: null as null,
   };
 }

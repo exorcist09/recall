@@ -1,2 +1,0 @@
-# Placeholder for local docker overrides if needed (e.g., redis.conf)
-# Supabase handles PostgreSQL, pgvector, and Storage in the cloud.
