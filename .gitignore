@@ -1,17 +1,36 @@
+# dependencies
 node_modules/
-dist/
-dist-electron/
-build/
-data/
-.venv/
-processor/.venv/
-__pycache__/
-.pytest_cache/
-*.db
-*.db-wal
-*.db-shm
+.pnp
+.pnp.*
+
+# environment
 .env
-.env.local
+.env.*
+!.env.example
+!.env.local.example
+
+# builds & caches
+dist/
+build/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+
+# logs
+logs/
 *.log
+npm-debug.log*
+
+# os & ide
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/
+
+# testing & coverage
+coverage/
+.nyc_output/
+
+# ocr traineddata cache
+*.traineddata

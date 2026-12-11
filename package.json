@@ -1,15 +1,24 @@
 {
   "name": "recall",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "db:up": "docker compose up -d",
-    "db:push": "npx --prefix backend prisma db push --schema backend/prisma/schema.prisma",
-    "dev:processor": "processor/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir processor --host 127.0.0.1 --port 47822",
-    "dev:backend": "npm --prefix backend run dev",
-    "dev:desktop": "npm --prefix desktop run dev",
-    "build": "npm --prefix backend run build && npm --prefix desktop run build",
-    "test:backend": "npm --prefix backend test",
-    "test:processor": "processor/.venv/Scripts/python.exe -m pytest processor/tests -v"
+    "dev": "concurrently -n web,api,worker -c cyan,green,yellow \"bun run --cwd apps/web dev\" \"bun run --cwd apps/server dev\" \"bun run --cwd apps/server dev:worker\"",
+    "build": "bun run --cwd packages/types build && bun run --cwd packages/validators build && bun run --cwd packages/shared build && bun run --cwd apps/server build && bun run --cwd apps/web build",
+    "typecheck": "bun run --cwd packages/types typecheck && bun run --cwd packages/validators typecheck && bun run --cwd packages/shared typecheck && bun run --cwd apps/server typecheck && bun run --cwd apps/web typecheck",
+    "test": "bun run --cwd packages/shared test && bun run --cwd apps/server test && bun run --cwd apps/web test",
+    "db:generate": "bunx prisma generate --schema=prisma/schema.prisma",
+    "db:migrate": "bunx prisma migrate dev --schema=prisma/schema.prisma",
+    "db:deploy": "bunx prisma migrate deploy --schema=prisma/schema.prisma",
+    "db:studio": "bunx prisma studio --schema=prisma/schema.prisma"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "prisma": "^6.6.0",
+    "typescript": "^5.8.3"
   }
 }

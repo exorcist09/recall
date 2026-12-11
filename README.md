@@ -1,37 +1,71 @@
-# Recall — Personal Knowledge Engine
+# Recall
 
-Local-first AI Document Intelligence & Retrieval desktop application.
+Recall is a TypeScript-first document intelligence and retrieval workspace for scanned PDFs. It combines private Supabase Storage, Supabase PostgreSQL with `pgvector` and full-text search, BullMQ/Redis background OCR workers, and Gemini-powered RAG with page-level citations.
 
-## Architecture & Tech Stack
+## Stack
 
-- **Desktop:** Electron, React, TypeScript, Vite, Tailwind CSS, PDF.js
-- **Backend API:** Node.js, TypeScript, Express (REST)
-- **Database & Search:** PostgreSQL, Prisma ORM, `pgvector` (768-dim `nomic-embed-text`), PostgreSQL Full-Text Search (`tsvector` + `GIN`)
-- **Document Processing Microservice (`processor/`):** Python, FastAPI, PyMuPDF, OpenCV, PaddleOCR, SentenceTransformers (`nomic-ai/nomic-embed-text-v1.5`)
-- **AI Assistant (RAG):** Gemini API (cloud) and Ollama (local)
+- **Frontend:** Next.js, TypeScript, Tailwind CSS, shadcn/ui, Zustand, TanStack Query, React Hook Form, Zod, PDF.js
+- **Backend:** Node.js, Express.js, TypeScript, Prisma ORM, JWT, Multer
+- **Database & Storage:** Supabase PostgreSQL, `pgvector`, Supabase Storage (private bucket)
+- **Queue & OCR:** Redis (Docker Compose), BullMQ, Tesseract.js, Sharp
+- **AI / RAG:** Gemini API, LangChain.js
 
-## Quick Start
+## Prerequisites
 
-1. **Start PostgreSQL with pgvector:**
+- [Bun](https://bun.sh/) (`>= 1.2`)
+- [Node.js](https://nodejs.org/) (`>= 20`)
+- [Docker](https://www.docker.com/) & Docker Compose
+- A Supabase project with PostgreSQL (`pgvector` enabled) and a private Storage bucket named `recall-documents`
+- A Gemini API key
+
+## Setup
+
+1. Install dependencies:
+
+   ```bash
+   bun install
+   ```
+
+2. Configure environment variables:
+
+   - Copy `apps/server/.env.example` to `apps/server/.env` and fill in your Supabase, Redis, Gemini, and JWT secrets.
+   - Copy `apps/web/.env.local.example` to `apps/web/.env.local`.
+
+3. Enable `pgvector` in Supabase SQL Editor if not already enabled:
+
+   ```sql
+   create extension if not exists vector;
+   ```
+
+4. Generate the Prisma client and apply migrations:
+
+   ```bash
+   bun run db:generate
+   bun run db:migrate
+   ```
+
+5. Start Redis:
+
    ```bash
    docker compose up -d
    ```
-   Copy `backend/.env.example` to `backend/.env` and push the Prisma schema:
-   ```bash
-   npx --prefix backend prisma db push --schema backend/prisma/schema.prisma
-   ```
 
-2. **Start the Python Document Processor:**
-   ```bash
-   processor/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir processor --host 127.0.0.1 --port 47822
-   ```
+## Development
 
-3. **Start the Express Backend:**
-   ```bash
-   npm --prefix backend run dev
-   ```
+Start the Next.js frontend, Express API, and BullMQ OCR worker concurrently:
 
-4. **Start the Electron + React Desktop App:**
-   ```bash
-   npm --prefix desktop run dev
-   ```
+```bash
+bun run dev
+```
+
+- Frontend: `http://localhost:3000`
+- Backend API: `http://localhost:4000`
+- Redis: `localhost:6379`
+
+## Verification
+
+```bash
+bun run typecheck
+bun run test
+bun run build
+```

@@ -1,16 +1,12 @@
 services:
-  postgres:
-    image: pgvector/pgvector:pg16
-    container_name: recall-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: recall
-      POSTGRES_PASSWORD: recall
-      POSTGRES_DB: recall
+  redis:
+    image: redis:alpine
+    container_name: recall-redis
     ports:
-      - "5432:5432"
+      - "6379:6379"
     volumes:
-      - recall_pgdata:/var/lib/postgresql/data
+      - redis_data:/data
+    restart: unless-stopped
 
 volumes:
-  recall_pgdata:
+  redis_data:
