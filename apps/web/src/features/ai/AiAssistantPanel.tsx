@@ -1,8 +1,9 @@
 'use client';
 
-import { Loader2, MessageSquarePlus, Send, Sparkles, Trash2 } from 'lucide-react';
+import { FileText, Loader2, MessageSquarePlus, Send, Sparkles, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { AiMarkdown } from '@/components/AiMarkdown';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -94,9 +95,15 @@ export function AiAssistantPanel() {
             >
               <button
                 onClick={() => setActiveConversationId(conv.id)}
-                className="min-w-0 flex-1 truncate text-left text-ink"
+                className="min-w-0 flex-1 text-left text-ink"
               >
-                {conv.title}
+                <p className="truncate">{conv.title}</p>
+                {conv.documentId && (
+                  <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] font-normal text-teal-300">
+                    <FileText className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{conv.documentTitle ?? 'Document'}</span>
+                  </p>
+                )}
               </button>
               <button
                 onClick={() => {
@@ -122,6 +129,21 @@ export function AiAssistantPanel() {
       </aside>
 
       <section className="flex min-h-0 flex-col rounded-lg border border-border bg-surface lg:col-span-8">
+        {detail.data?.documentId && (
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-subtle/40 px-4 py-2 text-xs">
+            <span className="flex min-w-0 items-center gap-1.5 text-muted">
+              <FileText className="h-3.5 w-3.5 shrink-0 text-accent" />
+              <span className="shrink-0">Asked in document:</span>
+              <Link
+                href={`/documents/${detail.data.documentId}`}
+                className="truncate font-medium text-ink hover:text-accent hover:underline"
+              >
+                {detail.data.documentTitle ?? 'View document'}
+              </Link>
+            </span>
+          </div>
+        )}
+
         <div className="flex-1 space-y-4 overflow-auto p-4">
           {detail.isLoading && activeConversationId && !pendingQuestion ? (
             <div className="flex h-full items-center justify-center gap-2 text-xs text-muted">
@@ -152,7 +174,11 @@ export function AiAssistantPanel() {
                   <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
                     {msg.role === 'USER' ? 'You' : 'Recall Assistant'}
                   </p>
-                  <div className="whitespace-pre-wrap text-xs leading-relaxed">{msg.content}</div>
+                  {msg.role === 'ASSISTANT' ? (
+                    <AiMarkdown content={msg.content} citations={msg.citations} />
+                  ) : (
+                    <div className="whitespace-pre-wrap text-xs leading-relaxed">{msg.content}</div>
+                  )}
 
                   {msg.citations.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border pt-2">
@@ -217,7 +243,7 @@ export function AiAssistantPanel() {
           <Input
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask a question across your PDF library..."
+            placeholder="Ask a question across your library..."
             aria-label="Question for Recall Assistant"
             disabled={ask.isPending}
           />

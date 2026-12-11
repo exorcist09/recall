@@ -108,6 +108,7 @@ export interface ConversationDto {
   id: string;
   title: string;
   documentId: string | null;
+  documentTitle?: string | null;
   createdAt: string;
   updatedAt: string;
   messages?: ChatMessageDto[];

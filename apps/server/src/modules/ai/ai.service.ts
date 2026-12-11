@@ -49,6 +49,7 @@ export function buildRagSystemPrompt(
 export async function listConversations(userId: string): Promise<ConversationDto[]> {
   const rows = await prisma.conversation.findMany({
     where: { userId },
+    include: { document: { select: { title: true } } },
     orderBy: { updatedAt: 'desc' },
     take: 50,
   });
@@ -57,6 +58,7 @@ export async function listConversations(userId: string): Promise<ConversationDto
     id: c.id,
     title: c.title,
     documentId: c.documentId,
+    documentTitle: c.document?.title ?? null,
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
   }));
@@ -68,7 +70,10 @@ export async function getConversationDetail(
 ): Promise<ConversationDto> {
   const conv = await prisma.conversation.findFirst({
     where: { id: conversationId, userId },
-    include: { messages: { orderBy: { createdAt: 'asc' } } },
+    include: {
+      document: { select: { title: true } },
+      messages: { orderBy: { createdAt: 'asc' } },
+    },
   });
 
   if (!conv) {
@@ -79,6 +84,7 @@ export async function getConversationDetail(
     id: conv.id,
     title: conv.title,
     documentId: conv.documentId,
+    documentTitle: conv.document?.title ?? null,
     createdAt: conv.createdAt.toISOString(),
     updatedAt: conv.updatedAt.toISOString(),
     messages: conv.messages.map((m) => ({

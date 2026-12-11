@@ -3,6 +3,7 @@
 import {
   Bookmark,
   BookOpen,
+  CircleUserRound,
   FolderPlus,
   Folders,
   LayoutDashboard,
@@ -13,7 +14,6 @@ import {
   Search,
   Trash2,
   Upload,
-  User as UserIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -254,7 +254,7 @@ export function WorkspaceShell() {
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent ring-1 ring-accent/25"
             aria-hidden="true"
           >
-            <UserIcon className="h-4 w-4" />
+            <CircleUserRound className="h-4 w-4" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-ink">{user.name}</p>

@@ -3,6 +3,8 @@
 import { ArrowLeft, Bookmark, Loader2, MessageSquare, StickyNote, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
+import type { CitationDto } from '@recall/types';
+import { AiMarkdown } from '@/components/AiMarkdown';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -32,6 +34,8 @@ export function DocumentWorkspace({
   const [question, setQuestion] = useState('');
   const [askedQuestion, setAskedQuestion] = useState<string | null>(null);
   const [docAnswer, setDocAnswer] = useState<string | null>(null);
+  const [docCitations, setDocCitations] = useState<CitationDto[]>([]);
+  const [docConversationId, setDocConversationId] = useState<string | undefined>(undefined);
 
   const annotations = useAnnotations(documentId, pageNumber);
   const createAnnotation = useCreateAnnotation(documentId);
@@ -96,7 +100,7 @@ export function DocumentWorkspace({
 
   const handleAddNote = async (e: FormEvent) => {
     e.preventDefault();
-    if (!noteInput.trim()) return;
+    if (!noteInput.trim() || createAnnotation.isPending) return;
     await createAnnotation.mutateAsync({ pageNumber, content: noteInput.trim() });
     setNoteInput('');
   };
@@ -110,8 +114,14 @@ export function DocumentWorkspace({
     setAskedQuestion(trimmed);
     setDocAnswer(null);
     try {
-      const res = await askAi.mutateAsync({ question: trimmed, documentId });
+      const res = await askAi.mutateAsync({
+        question: trimmed,
+        documentId,
+        conversationId: docConversationId,
+      });
+      setDocConversationId(res.conversationId);
       setDocAnswer(res.assistantMessage.content);
+      setDocCitations(res.assistantMessage.citations);
     } catch {
       setQuestion(trimmed);
     }
@@ -215,9 +225,22 @@ export function DocumentWorkspace({
                     onChange={(e) => setNoteInput(e.target.value)}
                     placeholder={`Add note on page ${pageNumber}...`}
                     aria-label="Page annotation"
+                    disabled={createAnnotation.isPending}
                   />
-                  <Button type="submit" size="sm" disabled={createAnnotation.isPending}>
-                    <StickyNote className="h-3.5 w-3.5" /> Save
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={createAnnotation.isPending || !noteInput.trim()}
+                  >
+                    {createAnnotation.isPending ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving...
+                      </>
+                    ) : (
+                      <>
+                        <StickyNote className="h-3.5 w-3.5" /> Save
+                      </>
+                    )}
                   </Button>
                 </form>
 
@@ -305,8 +328,8 @@ export function DocumentWorkspace({
 
                 {docAnswer && !askAi.isPending && (
                   <Card>
-                    <CardContent className="whitespace-pre-wrap pt-4 text-xs leading-relaxed">
-                      {docAnswer}
+                    <CardContent className="pt-4">
+                      <AiMarkdown content={docAnswer} citations={docCitations} hideInlineCitations />
                     </CardContent>
                   </Card>
                 )}
