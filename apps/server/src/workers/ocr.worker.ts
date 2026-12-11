@@ -130,11 +130,7 @@ export async function handleOcrJob(
   }
 }
 
-const isDirectEntry =
-  process.argv[1] &&
-  (process.argv[1].endsWith('ocr.worker.ts') || process.argv[1].endsWith('ocr.worker.js'));
-
-if (isDirectEntry) {
+export function startOcrWorker(): { close: () => Promise<void> } {
   const env = getEnv();
   const ocrProvider = createOcrProvider();
 
@@ -155,16 +151,30 @@ if (isDirectEntry) {
     console.error(`[worker] Job ${job?.id ?? 'unknown'} failed:`, err.message);
   });
 
+  console.log(`[worker] Recall OCR worker listening on queue "${OCR_QUEUE_NAME}"`);
+
+  return {
+    close: async () => {
+      await worker.close();
+      await ocrProvider.dispose?.();
+    },
+  };
+}
+
+const isDirectEntry =
+  process.argv[1] &&
+  (process.argv[1].endsWith('ocr.worker.ts') || process.argv[1].endsWith('ocr.worker.js'));
+
+if (isDirectEntry) {
+  const handle = startOcrWorker();
+
   const shutdown = async (signal: string) => {
     console.log(`[worker] Received ${signal}, shutting down...`);
-    await worker.close();
-    await ocrProvider.dispose?.();
+    await handle.close();
     await prisma.$disconnect();
     process.exit(0);
   };
 
   process.on('SIGINT', () => void shutdown('SIGINT'));
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
-
-  console.log(`[worker] Recall OCR worker listening on queue "${OCR_QUEUE_NAME}"`);
 }

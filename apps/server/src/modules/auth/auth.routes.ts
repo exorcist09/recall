@@ -24,11 +24,12 @@ const authLimiter = createAuthRateLimiter();
 
 function setAuthCookies(res: Response, accessToken: string, refreshToken: string): void {
   const isProd = getEnv().NODE_ENV === 'production';
+  const sameSite = isProd ? ('none' as const) : ('lax' as const);
 
   res.cookie(ACCESS_COOKIE_NAME, accessToken, {
     httpOnly: true,
     secure: isProd,
-    sameSite: 'lax',
+    sameSite,
     path: '/',
     maxAge: 15 * 60 * 1000,
   });
@@ -36,7 +37,7 @@ function setAuthCookies(res: Response, accessToken: string, refreshToken: string
   res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
     httpOnly: true,
     secure: isProd,
-    sameSite: 'lax',
+    sameSite,
     path: '/api/v1/auth',
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
@@ -44,11 +45,12 @@ function setAuthCookies(res: Response, accessToken: string, refreshToken: string
 
 function clearAuthCookies(res: Response): void {
   const isProd = getEnv().NODE_ENV === 'production';
-  res.clearCookie(ACCESS_COOKIE_NAME, { httpOnly: true, secure: isProd, sameSite: 'lax', path: '/' });
+  const sameSite = isProd ? ('none' as const) : ('lax' as const);
+  res.clearCookie(ACCESS_COOKIE_NAME, { httpOnly: true, secure: isProd, sameSite, path: '/' });
   res.clearCookie(REFRESH_COOKIE_NAME, {
     httpOnly: true,
     secure: isProd,
-    sameSite: 'lax',
+    sameSite,
     path: '/api/v1/auth',
   });
 }
