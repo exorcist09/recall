@@ -1,6 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { resolveConfig } from './config.js';
 import { ensurePgExtensionsAndIndexes, getPrisma } from './db/prisma.js';
 import { createApp } from './app.js';
+
+const envPath = path.resolve('.env');
+if (fs.existsSync(envPath)) {
+  process.loadEnvFile(envPath);
+}
 
 async function main() {
   const config = resolveConfig();
