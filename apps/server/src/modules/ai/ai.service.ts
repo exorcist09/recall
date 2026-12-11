@@ -141,13 +141,35 @@ export async function askAssistant(
     });
   }
 
-  const hits = await searchDocuments({
+  const targetDocumentId = input.documentId ?? conversation.documentId ?? undefined;
+  let hits = await searchDocuments({
     userId,
     q: input.question,
     mode: 'hybrid',
-    documentId: input.documentId ?? conversation.documentId ?? undefined,
+    documentId: targetDocumentId,
     limit: 6,
   });
+
+  if (hits.length === 0 && targetDocumentId) {
+    const fallbackPages = await prisma.documentPage.findMany({
+      where: {
+        userId,
+        documentId: targetDocumentId,
+        document: { userId, status: 'COMPLETED' },
+      },
+      include: { document: { select: { title: true } } },
+      orderBy: { pageNumber: 'asc' },
+      take: 4,
+    });
+    hits = fallbackPages.map((p) => ({
+      documentId: p.documentId,
+      documentTitle: p.document.title,
+      pageNumber: p.pageNumber,
+      snippet: (p.ocrText ?? '').slice(0, 220),
+      score: 1,
+      matchType: 'fulltext',
+    }));
+  }
 
   const citations: CitationDto[] = hits.map((h) => ({
     documentId: h.documentId,
@@ -156,6 +178,32 @@ export async function askAssistant(
     excerpt: h.snippet,
     score: h.score,
   }));
+
+  const pageTextByKey = new Map<string, string>();
+  if (hits.length > 0) {
+    const matchedPages = await prisma.documentPage.findMany({
+      where: {
+        userId,
+        OR: hits.map((h) => ({
+          documentId: h.documentId,
+          pageNumber: h.pageNumber,
+        })),
+      },
+      select: {
+        documentId: true,
+        pageNumber: true,
+        ocrText: true,
+      },
+    });
+    for (const page of matchedPages) {
+      if (page.ocrText) {
+        pageTextByKey.set(
+          `${page.documentId}:${page.pageNumber}`,
+          page.ocrText.replace(/\s+/g, ' ').trim().slice(0, 4000),
+        );
+      }
+    }
+  }
 
   let answerText: string;
   if (!aiProvider.isConfigured()) {
@@ -171,7 +219,7 @@ export async function askAssistant(
         index: idx + 1,
         documentTitle: c.documentTitle,
         pageNumber: c.pageNumber,
-        excerpt: c.excerpt,
+        excerpt: pageTextByKey.get(`${c.documentId}:${c.pageNumber}`) ?? c.excerpt,
       })),
     );
 

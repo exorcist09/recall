@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Worker } from 'bullmq';
 import { getEnv } from '../config/env.js';
 import { prisma } from '../database/prisma.js';
-import { TesseractOcrProvider, type OcrProvider } from '../modules/ocr/ocr.provider.js';
+import { createOcrProvider, type OcrProvider } from '../modules/ocr/ocr.provider.js';
 import { processPdfBuffer } from '../modules/ocr/pdfProcessor.js';
 import { OCR_QUEUE_NAME, getRedisConnectionOptions, type OcrJobPayload } from '../queues/ocr.queue.js';
 import { EMBEDDING_DIMENSIONS, aiProvider } from '../services/aiProvider.js';
@@ -136,7 +136,7 @@ const isDirectEntry =
 
 if (isDirectEntry) {
   const env = getEnv();
-  const ocrProvider = new TesseractOcrProvider();
+  const ocrProvider = createOcrProvider();
 
   const worker = new Worker<OcrJobPayload>(
     OCR_QUEUE_NAME,

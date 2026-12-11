@@ -88,7 +88,8 @@ export async function processPdfBuffer(
       let blocks: OcrBlockResult[] = [];
 
       if (embeddedText.length < 40) {
-        const ocrInput = await preprocessImageForOcr(rawPng);
+        const ocrInput =
+          ocrProvider.name === 'gemini-vision' ? rawPng : await preprocessImageForOcr(rawPng);
         const ocr = await ocrProvider.recognize(ocrInput);
         finalText = ocr.text;
         confidence = ocr.confidence;

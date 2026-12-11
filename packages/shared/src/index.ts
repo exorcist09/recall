@@ -32,23 +32,33 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(1)} ${units[idx]}`;
 }
 
-/** Builds a short excerpt centered around the first matching search term. */
+const SNIPPET_STOP_WORDS = new Set([
+  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'can', 'did', 'do', 'does',
+  'for', 'from', 'had', 'has', 'have', 'how', 'in', 'is', 'it', 'of', 'on',
+  'or', 'that', 'the', 'this', 'to', 'was', 'were', 'what', 'when', 'where',
+  'which', 'who', 'why', 'will', 'with',
+]);
+
+/** Builds a short excerpt centered around the most specific matching search term. */
 export function buildSnippet(text: string, query: string, maxLength = 220): string {
   const normalized = text.replace(/\s+/g, ' ').trim();
   if (!normalized) return '';
   if (normalized.length <= maxLength) return normalized;
 
-  const terms = query
+  const rawTerms = query
     .toLowerCase()
     .split(/\s+/)
     .filter((t) => t.length >= 2);
+  const meaningful = rawTerms.filter((t) => !SNIPPET_STOP_WORDS.has(t));
+  const terms = (meaningful.length > 0 ? meaningful : rawTerms).sort((a, b) => b.length - a.length);
 
   const lower = normalized.toLowerCase();
   let matchIndex = -1;
   for (const term of terms) {
     const idx = lower.indexOf(term);
-    if (idx !== -1 && (matchIndex === -1 || idx < matchIndex)) {
+    if (idx !== -1) {
       matchIndex = idx;
+      break;
     }
   }
 

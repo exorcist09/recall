@@ -1,4 +1,6 @@
+import { GoogleGenAI } from '@google/genai';
 import { createWorker, type Worker } from 'tesseract.js';
+import { getEnv } from '../../config/env.js';
 
 export interface OcrBlockResult {
   text: string;
@@ -63,4 +65,87 @@ export class TesseractOcrProvider implements OcrProvider {
     this.workerPromise = null;
     await worker.terminate();
   }
+}
+
+export class GeminiVisionOcrProvider implements OcrProvider {
+  readonly name = 'gemini-vision';
+  private client: GoogleGenAI | null = null;
+  private readonly fallback = new TesseractOcrProvider();
+
+  private getClient(): GoogleGenAI | null {
+    const apiKey = getEnv().GEMINI_API_KEY.trim();
+    if (!apiKey) return null;
+    if (!this.client) {
+      this.client = new GoogleGenAI({ apiKey });
+    }
+    return this.client;
+  }
+
+  async recognize(imageBuffer: Buffer): Promise<OcrPageResult> {
+    const client = this.getClient();
+    if (!client) {
+      return this.fallback.recognize(imageBuffer);
+    }
+
+    try {
+      const response = await client.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                inlineData: {
+                  mimeType: 'image/png',
+                  data: imageBuffer.toString('base64'),
+                },
+              },
+              {
+                text: 'Transcribe all printed and handwritten text from this page accurately in reading order. Preserve headings, lists, and line breaks. Output ONLY the transcribed text with no commentary or markdown code fences.',
+              },
+            ],
+          },
+        ],
+        config: {
+          temperature: 0,
+        },
+      });
+
+      const text = (response.text ?? '').trim();
+      if (!text) {
+        return { text: '', confidence: 0, blocks: [] };
+      }
+
+      const blocks: OcrBlockResult[] = text
+        .split(/\n{2,}/)
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .map((p) => ({
+          text: p,
+          confidence: 95,
+          bboxX: null,
+          bboxY: null,
+          bboxWidth: null,
+          bboxHeight: null,
+        }));
+
+      return { text, confidence: 95, blocks };
+    } catch (err) {
+      console.warn(
+        '[ocr] Gemini Vision OCR failed, falling back to Tesseract:',
+        err instanceof Error ? err.message : err,
+      );
+      return this.fallback.recognize(imageBuffer);
+    }
+  }
+
+  async dispose(): Promise<void> {
+    await this.fallback.dispose();
+  }
+}
+
+export function createOcrProvider(): OcrProvider {
+  return getEnv().GEMINI_API_KEY.trim().length > 0
+    ? new GeminiVisionOcrProvider()
+    : new TesseractOcrProvider();
 }
