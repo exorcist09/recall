@@ -40,6 +40,23 @@ bookmarksRouter.post('/', validateBody(createBookmarkSchema), async (req: Authen
     throw new AppError(404, 'DOCUMENT_NOT_FOUND', 'Document not found');
   }
 
+  const existing = await prisma.bookmark.findFirst({
+    where: { userId, documentId },
+  });
+  if (existing) {
+    res.status(200).json({
+      bookmark: {
+        id: existing.id,
+        documentId: existing.documentId,
+        pageNumber: existing.pageNumber,
+        label: existing.label,
+        documentTitle: doc.title,
+        createdAt: existing.createdAt.toISOString(),
+      },
+    });
+    return;
+  }
+
   const bookmark = await prisma.bookmark.create({
     data: {
       userId,
@@ -59,6 +76,14 @@ bookmarksRouter.post('/', validateBody(createBookmarkSchema), async (req: Authen
       createdAt: bookmark.createdAt.toISOString(),
     },
   });
+});
+
+bookmarksRouter.delete('/document/:documentId', async (req: AuthenticatedRequest, res) => {
+  const userId = getAuthUserId(req);
+  const documentId = String(req.params.documentId);
+
+  await prisma.bookmark.deleteMany({ where: { documentId, userId } });
+  res.json({ ok: true });
 });
 
 bookmarksRouter.delete('/:id', async (req: AuthenticatedRequest, res) => {

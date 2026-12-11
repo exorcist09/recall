@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Bookmark, MessageSquare, StickyNote, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bookmark, Loader2, MessageSquare, StickyNote, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -9,7 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAskAssistant } from '@/hooks/useAi';
-import { useCreateBookmark } from '@/hooks/useBookmarks';
+import { useCreateBookmark, useDeleteBookmarkByDocument } from '@/hooks/useBookmarks';
 import {
   useAnnotations,
   useCreateAnnotation,
@@ -27,7 +27,7 @@ export function DocumentWorkspace({
 }) {
   const { data: doc, isLoading, error } = useDocumentDetail(documentId);
   const [pageNumber, setPageNumber] = useState(Math.max(1, initialPage));
-  const [sideTab, setSideTab] = useState<'ocr' | 'notes' | 'ai'>('ocr');
+  const [sideTab, setSideTab] = useState<'notes' | 'ai' | 'ocr'>('notes');
   const [noteInput, setNoteInput] = useState('');
   const [question, setQuestion] = useState('');
   const [docAnswer, setDocAnswer] = useState<string | null>(null);
@@ -36,13 +36,46 @@ export function DocumentWorkspace({
   const createAnnotation = useCreateAnnotation(documentId);
   const deleteAnnotation = useDeleteAnnotation(documentId);
   const bookmark = useCreateBookmark();
+  const unbookmark = useDeleteBookmarkByDocument();
   const askAi = useAskAssistant();
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-7xl space-y-4 p-6">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-[70vh] w-full" />
+      <div className="flex h-screen flex-col bg-canvas" role="status" aria-busy="true" aria-label="Loading document">
+        <header className="flex items-center justify-between border-b border-border bg-surface px-4 py-3">
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-9 w-9 rounded-md" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-3 w-28" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-6 w-20 rounded-md" />
+            <Skeleton className="h-8 w-32 rounded-md" />
+          </div>
+        </header>
+
+        <div className="grid flex-1 grid-cols-1 gap-4 overflow-hidden p-4 lg:grid-cols-12">
+          <section className="flex h-[60vh] flex-col items-center justify-center gap-3 rounded-lg border border-border bg-surface lg:col-span-8 lg:h-full">
+            <Loader2 className="h-7 w-7 animate-spin text-accent" />
+            <p className="text-sm font-medium text-ink">Loading document...</p>
+            <p className="text-xs text-muted">Fetching PDF and extracted page data</p>
+          </section>
+
+          <aside className="flex h-full flex-col rounded-lg border border-border bg-surface p-4 lg:col-span-4">
+            <div className="flex gap-2 border-b border-border pb-3">
+              <Skeleton className="h-6 flex-1" />
+              <Skeleton className="h-6 flex-1" />
+              <Skeleton className="h-6 flex-1" />
+            </div>
+            <div className="mt-4 space-y-3">
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-20 w-full" />
+            </div>
+          </aside>
+        </div>
       </div>
     );
   }
@@ -101,15 +134,21 @@ export function DocumentWorkspace({
           <Button
             variant="outline"
             size="sm"
-            onClick={() =>
-              bookmark.mutate({
-                documentId: doc.id,
-                pageNumber,
-                label: `${doc.title} (p. ${pageNumber})`,
-              })
-            }
+            onClick={() => {
+              if (doc.isBookmarked) {
+                unbookmark.mutate(doc.id);
+              } else {
+                bookmark.mutate({
+                  documentId: doc.id,
+                  pageNumber,
+                  label: `${doc.title} (p. ${pageNumber})`,
+                  documentTitle: doc.title,
+                });
+              }
+            }}
           >
-            <Bookmark className="h-3.5 w-3.5" /> Bookmark page {pageNumber}
+            <Bookmark className={`h-3.5 w-3.5 ${doc.isBookmarked ? 'fill-accent text-accent' : ''}`} />
+            {doc.isBookmarked ? 'Bookmarked' : `Bookmark page ${pageNumber}`}
           </Button>
         </div>
       </header>
@@ -128,9 +167,9 @@ export function DocumentWorkspace({
         <aside className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-surface lg:col-span-4">
           <div className="flex border-b border-border" role="tablist">
             {[
-              { id: 'ocr', label: 'OCR Text' },
               { id: 'notes', label: 'Notes' },
               { id: 'ai', label: 'Ask Doc' },
+              { id: 'ocr', label: 'OCR Text' },
             ].map((tab) => (
               <button
                 key={tab.id}

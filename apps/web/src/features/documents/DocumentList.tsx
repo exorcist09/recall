@@ -16,7 +16,7 @@ import type { DocumentDto, DocumentStatus } from '@recall/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useCreateBookmark } from '@/hooks/useBookmarks';
+import { useCreateBookmark, useDeleteBookmarkByDocument } from '@/hooks/useBookmarks';
 import { useDeleteDocument, useReprocessDocument } from '@/hooks/useDocuments';
 
 function StatusBadge({ status }: { status: DocumentStatus }) {
@@ -60,6 +60,7 @@ export function DocumentList({
   const deleteDoc = useDeleteDocument();
   const reprocess = useReprocessDocument();
   const bookmark = useCreateBookmark();
+  const unbookmark = useDeleteBookmarkByDocument();
 
   if (isLoading) {
     return (
@@ -140,9 +141,15 @@ export function DocumentList({
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => bookmark.mutate({ documentId: doc.id })}
-              aria-label={`Bookmark ${doc.title}`}
-              title="Bookmark document"
+              onClick={() => {
+                if (doc.isBookmarked) {
+                  unbookmark.mutate(doc.id);
+                } else {
+                  bookmark.mutate({ documentId: doc.id, documentTitle: doc.title });
+                }
+              }}
+              aria-label={doc.isBookmarked ? `Remove bookmark for ${doc.title}` : `Bookmark ${doc.title}`}
+              title={doc.isBookmarked ? 'Remove bookmark' : 'Bookmark document'}
             >
               <Bookmark
                 className={`h-4 w-4 ${doc.isBookmarked ? 'fill-accent text-accent' : 'text-muted'}`}
