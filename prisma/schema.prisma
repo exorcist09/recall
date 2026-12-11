@@ -1,0 +1,228 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [vector]
+}
+
+enum DocumentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+model User {
+  id               String   @id @default(cuid())
+  email            String   @unique
+  name             String
+  passwordHash     String
+  refreshTokenHash String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  documents     Document[]
+  folders       Folder[]
+  tags          Tag[]
+  bookmarks     Bookmark[]
+  annotations   Annotation[]
+  conversations Conversation[]
+}
+
+model Folder {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  parentId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent    Folder?    @relation("FolderHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Folder[]   @relation("FolderHierarchy")
+  documents Document[]
+
+  @@index([userId])
+  @@index([parentId])
+  @@index([userId, parentId])
+}
+
+model Document {
+  id           String         @id @default(cuid())
+  userId       String
+  folderId     String?
+  title        String
+  originalName String
+  mimeType     String
+  fileSize     Int
+  pageCount    Int            @default(0)
+  storageKey   String
+  status       DocumentStatus @default(PENDING)
+  errorMessage String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  processedAt  DateTime?
+
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folder        Folder?         @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  pages         DocumentPage[]
+  chunks        DocumentChunk[]
+  tags          DocumentTag[]
+  bookmarks     Bookmark[]
+  annotations   Annotation[]
+  conversations Conversation[]
+
+  @@index([userId])
+  @@index([folderId])
+  @@index([userId, status])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model DocumentPage {
+  id            String   @id @default(cuid())
+  documentId    String
+  userId        String
+  pageNumber    Int
+  previewKey    String?
+  width         Int?
+  height        Int?
+  ocrText       String?
+  ocrConfidence Float?
+  createdAt     DateTime @default(now())
+
+  document Document   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  blocks   OCRBlock[]
+
+  @@unique([documentId, pageNumber])
+  @@index([userId])
+  @@index([documentId, pageNumber])
+}
+
+model OCRBlock {
+  id         String @id @default(cuid())
+  pageId     String
+  text       String
+  confidence Float?
+  bboxX      Float?
+  bboxY      Float?
+  bboxWidth  Float?
+  bboxHeight Float?
+  blockOrder Int    @default(0)
+
+  page DocumentPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId])
+}
+
+model DocumentChunk {
+  id         String                       @id @default(cuid())
+  documentId String
+  userId     String
+  pageNumber Int
+  chunkIndex Int
+  content    String
+  tokenCount Int                          @default(0)
+  embedding  Unsupported("vector(768)")?
+  createdAt  DateTime                     @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([documentId, pageNumber])
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  color     String   @default("#475569")
+  createdAt DateTime @default(now())
+
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documents DocumentTag[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model DocumentTag {
+  documentId String
+  tagId      String
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  tag      Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, tagId])
+  @@index([tagId])
+}
+
+model Bookmark {
+  id         String   @id @default(cuid())
+  userId     String
+  documentId String
+  pageNumber Int?
+  label      String?
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([documentId])
+}
+
+model Annotation {
+  id            String   @id @default(cuid())
+  userId        String
+  documentId    String
+  pageNumber    Int
+  content       String
+  highlightText String?
+  color         String   @default("#fef08a")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([documentId, pageNumber])
+}
+
+model Conversation {
+  id         String   @id @default(cuid())
+  userId     String
+  documentId String?
+  title      String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document Document?     @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  messages ChatMessage[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+}
+
+model ChatMessage {
+  id             String      @id @default(cuid())
+  conversationId String
+  role           MessageRole
+  content        String
+  citations      Json        @default("[]")
+  createdAt      DateTime    @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}

@@ -16,9 +16,12 @@
     "db:deploy": "bunx prisma migrate deploy --schema=prisma/schema.prisma",
     "db:studio": "bunx prisma studio --schema=prisma/schema.prisma"
   },
+  "dependencies": {
+    "@prisma/client": "^6.19.3"
+  },
   "devDependencies": {
     "concurrently": "^9.1.2",
-    "prisma": "^6.6.0",
+    "prisma": "^6.19.3",
     "typescript": "^5.8.3"
   }
 }
