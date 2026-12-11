@@ -30,6 +30,7 @@ export function DocumentWorkspace({
   const [sideTab, setSideTab] = useState<'notes' | 'ai' | 'ocr'>('notes');
   const [noteInput, setNoteInput] = useState('');
   const [question, setQuestion] = useState('');
+  const [askedQuestion, setAskedQuestion] = useState<string | null>(null);
   const [docAnswer, setDocAnswer] = useState<string | null>(null);
 
   const annotations = useAnnotations(documentId, pageNumber);
@@ -102,13 +103,17 @@ export function DocumentWorkspace({
 
   const handleAskDoc = async (e: FormEvent) => {
     e.preventDefault();
-    if (!question.trim()) return;
+    if (askAi.isPending) return;
+    const trimmed = question.trim();
+    if (!trimmed) return;
+    setQuestion('');
+    setAskedQuestion(trimmed);
+    setDocAnswer(null);
     try {
-      const res = await askAi.mutateAsync({ question: question.trim(), documentId });
+      const res = await askAi.mutateAsync({ question: trimmed, documentId });
       setDocAnswer(res.assistantMessage.content);
-      setQuestion('');
     } catch {
-      // Error surfaced via askAi.error
+      setQuestion(trimmed);
     }
   };
 
@@ -225,10 +230,15 @@ export function DocumentWorkspace({
                       <p className="text-ink">{note.content}</p>
                       <button
                         onClick={() => deleteAnnotation.mutate(note.id)}
+                        disabled={deleteAnnotation.isPending && deleteAnnotation.variables === note.id}
                         aria-label="Delete note"
-                        className="text-muted hover:text-danger"
+                        className="text-muted hover:text-danger disabled:opacity-50"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        {deleteAnnotation.isPending && deleteAnnotation.variables === note.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
                       </button>
                     </li>
                   ))}
@@ -247,9 +257,19 @@ export function DocumentWorkspace({
                     onChange={(e) => setQuestion(e.target.value)}
                     placeholder="Ask a question about this PDF..."
                     aria-label="Ask AI about document"
+                    disabled={askAi.isPending}
                   />
-                  <Button type="submit" size="sm" className="w-full" disabled={askAi.isPending}>
-                    <MessageSquare className="h-3.5 w-3.5" />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    className="w-full"
+                    disabled={askAi.isPending || !question.trim()}
+                  >
+                    {askAi.isPending ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <MessageSquare className="h-3.5 w-3.5" />
+                    )}
                     {askAi.isPending ? 'Thinking...' : 'Ask about this document'}
                   </Button>
                 </form>
@@ -260,9 +280,32 @@ export function DocumentWorkspace({
                   </p>
                 )}
 
-                {docAnswer && (
+                {askedQuestion && (
+                  <div className="rounded-md border border-accent/40 bg-accent/15 p-3 text-xs text-ink">
+                    <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
+                      You
+                    </p>
+                    <p className="whitespace-pre-wrap">{askedQuestion}</p>
+                  </div>
+                )}
+
+                {askAi.isPending && (
+                  <Card role="status" aria-live="polite">
+                    <CardContent className="space-y-2.5 pt-4">
+                      <div className="flex items-center gap-2 text-xs text-muted">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
+                        Analyzing document and generating answer...
+                      </div>
+                      <Skeleton className="h-3 w-full" />
+                      <Skeleton className="h-3 w-5/6" />
+                      <Skeleton className="h-3 w-2/3" />
+                    </CardContent>
+                  </Card>
+                )}
+
+                {docAnswer && !askAi.isPending && (
                   <Card>
-                    <CardContent className="whitespace-pre-wrap text-xs leading-relaxed">
+                    <CardContent className="whitespace-pre-wrap pt-4 text-xs leading-relaxed">
                       {docAnswer}
                     </CardContent>
                   </Card>

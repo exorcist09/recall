@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   useAskAssistant,
   useConversationDetail,
@@ -102,10 +103,15 @@ export function AiAssistantPanel() {
                   if (activeConversationId === conv.id) setActiveConversationId(null);
                   deleteConv.mutate(conv.id);
                 }}
+                disabled={deleteConv.isPending && deleteConv.variables === conv.id}
                 aria-label={`Delete conversation ${conv.title}`}
-                className="text-muted hover:text-danger"
+                className="text-muted hover:text-danger disabled:opacity-50"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                {deleteConv.isPending && deleteConv.variables === conv.id ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
               </button>
             </li>
           ))}
@@ -179,15 +185,17 @@ export function AiAssistantPanel() {
                   <div
                     role="status"
                     aria-live="polite"
-                    className="mr-auto max-w-[95%] rounded-lg border border-border bg-canvas p-3.5 text-sm text-ink"
+                    className="mr-auto w-full max-w-[95%] space-y-2 rounded-lg border border-border bg-canvas p-3.5 text-sm text-ink"
                   >
-                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
                       Recall Assistant
                     </p>
                     <div className="flex items-center gap-2 text-xs text-muted">
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
                       Searching indexed documents and generating answer...
                     </div>
+                    <Skeleton className="h-3 w-full" />
+                    <Skeleton className="h-3 w-4/5" />
                   </div>
                 </>
               )}

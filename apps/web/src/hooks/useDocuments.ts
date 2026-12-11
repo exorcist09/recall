@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AnnotationDto, DocumentDetailDto, DocumentDto } from '@recall/types';
+import type { AnnotationDto, BookmarkDto, DocumentDetailDto, DocumentDto } from '@recall/types';
 import type { UpdateDocumentInput } from '@recall/validators';
 import { apiRequest } from '@/lib/api';
 
@@ -103,7 +103,33 @@ export function useDeleteDocument() {
   return useMutation({
     mutationFn: (documentId: string) =>
       apiRequest<{ ok: boolean }>(`/documents/${documentId}`, { method: 'DELETE' }),
-    onSuccess: () => {
+    onMutate: async (documentId) => {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: ['documents'] }),
+        queryClient.cancelQueries({ queryKey: ['bookmarks'] }),
+      ]);
+      const prevDocuments = queryClient.getQueriesData<DocumentDto[]>({ queryKey: ['documents'] });
+      const prevBookmarks = queryClient.getQueryData<BookmarkDto[]>(['bookmarks']);
+
+      queryClient.setQueriesData<DocumentDto[]>({ queryKey: ['documents'] }, (old) =>
+        old?.filter((d) => d.id !== documentId),
+      );
+      queryClient.setQueryData<BookmarkDto[]>(['bookmarks'], (old) =>
+        old?.filter((b) => b.documentId !== documentId),
+      );
+      return { prevDocuments, prevBookmarks };
+    },
+    onError: (_err, _documentId, context) => {
+      if (context?.prevDocuments) {
+        for (const [key, data] of context.prevDocuments) {
+          queryClient.setQueryData(key, data);
+        }
+      }
+      if (context?.prevBookmarks) {
+        queryClient.setQueryData(['bookmarks'], context.prevBookmarks);
+      }
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['documents'] });
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       void queryClient.invalidateQueries({ queryKey: ['folders'] });
@@ -147,7 +173,25 @@ export function useDeleteAnnotation(documentId: string) {
       apiRequest<{ ok: boolean }>(`/documents/${documentId}/annotations/${annotationId}`, {
         method: 'DELETE',
       }),
-    onSuccess: () => {
+    onMutate: async (annotationId) => {
+      await queryClient.cancelQueries({ queryKey: ['annotations', documentId] });
+      const prevAnnotations = queryClient.getQueriesData<AnnotationDto[]>({
+        queryKey: ['annotations', documentId],
+      });
+      queryClient.setQueriesData<AnnotationDto[]>(
+        { queryKey: ['annotations', documentId] },
+        (old) => old?.filter((a) => a.id !== annotationId),
+      );
+      return { prevAnnotations };
+    },
+    onError: (_err, _annotationId, context) => {
+      if (context?.prevAnnotations) {
+        for (const [key, data] of context.prevAnnotations) {
+          queryClient.setQueryData(key, data);
+        }
+      }
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['annotations', documentId] });
     },
   });

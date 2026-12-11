@@ -109,14 +109,16 @@ export async function askAssistant(
   userMessage: ChatMessageDto;
   assistantMessage: ChatMessageDto;
 }> {
+  let targetDocPageCount = 0;
   if (input.documentId) {
     const doc = await prisma.document.findFirst({
       where: { id: input.documentId, userId },
-      select: { id: true },
+      select: { id: true, pageCount: true },
     });
     if (!doc) {
       throw new AppError(404, 'DOCUMENT_NOT_FOUND', 'Document not found');
     }
+    targetDocPageCount = doc.pageCount;
   }
 
   let conversation = input.conversationId
@@ -142,16 +144,12 @@ export async function askAssistant(
   }
 
   const targetDocumentId = input.documentId ?? conversation.documentId ?? undefined;
-  let hits = await searchDocuments({
-    userId,
-    q: input.question,
-    mode: 'hybrid',
-    documentId: targetDocumentId,
-    limit: 6,
-  });
+  let hits: Awaited<ReturnType<typeof searchDocuments>> = [];
+  const pageTextByKey = new Map<string, string>();
 
-  if (hits.length === 0 && targetDocumentId) {
-    const fallbackPages = await prisma.documentPage.findMany({
+  // Fast path for short single-document queries: skip extra embedding round-trip
+  if (targetDocumentId && targetDocPageCount > 0 && targetDocPageCount <= 4) {
+    const docPages = await prisma.documentPage.findMany({
       where: {
         userId,
         documentId: targetDocumentId,
@@ -161,14 +159,74 @@ export async function askAssistant(
       orderBy: { pageNumber: 'asc' },
       take: 4,
     });
-    hits = fallbackPages.map((p) => ({
-      documentId: p.documentId,
-      documentTitle: p.document.title,
-      pageNumber: p.pageNumber,
-      snippet: (p.ocrText ?? '').slice(0, 220),
-      score: 1,
-      matchType: 'fulltext',
-    }));
+    hits = docPages.map((p) => {
+      const normalized = (p.ocrText ?? '').replace(/\s+/g, ' ').trim();
+      if (normalized) {
+        pageTextByKey.set(`${p.documentId}:${p.pageNumber}`, normalized.slice(0, 4000));
+      }
+      return {
+        documentId: p.documentId,
+        documentTitle: p.document.title,
+        pageNumber: p.pageNumber,
+        snippet: normalized.slice(0, 220),
+        score: 1,
+        matchType: 'fulltext',
+      };
+    });
+  } else {
+    hits = await searchDocuments({
+      userId,
+      q: input.question,
+      mode: 'hybrid',
+      documentId: targetDocumentId,
+      limit: 6,
+    });
+
+    if (hits.length === 0 && targetDocumentId) {
+      const fallbackPages = await prisma.documentPage.findMany({
+        where: {
+          userId,
+          documentId: targetDocumentId,
+          document: { userId, status: 'COMPLETED' },
+        },
+        include: { document: { select: { title: true } } },
+        orderBy: { pageNumber: 'asc' },
+        take: 4,
+      });
+      hits = fallbackPages.map((p) => ({
+        documentId: p.documentId,
+        documentTitle: p.document.title,
+        pageNumber: p.pageNumber,
+        snippet: (p.ocrText ?? '').slice(0, 220),
+        score: 1,
+        matchType: 'fulltext',
+      }));
+    }
+
+    if (hits.length > 0) {
+      const matchedPages = await prisma.documentPage.findMany({
+        where: {
+          userId,
+          OR: hits.map((h) => ({
+            documentId: h.documentId,
+            pageNumber: h.pageNumber,
+          })),
+        },
+        select: {
+          documentId: true,
+          pageNumber: true,
+          ocrText: true,
+        },
+      });
+      for (const page of matchedPages) {
+        if (page.ocrText) {
+          pageTextByKey.set(
+            `${page.documentId}:${page.pageNumber}`,
+            page.ocrText.replace(/\s+/g, ' ').trim().slice(0, 4000),
+          );
+        }
+      }
+    }
   }
 
   const citations: CitationDto[] = hits.map((h) => ({
@@ -178,32 +236,6 @@ export async function askAssistant(
     excerpt: h.snippet,
     score: h.score,
   }));
-
-  const pageTextByKey = new Map<string, string>();
-  if (hits.length > 0) {
-    const matchedPages = await prisma.documentPage.findMany({
-      where: {
-        userId,
-        OR: hits.map((h) => ({
-          documentId: h.documentId,
-          pageNumber: h.pageNumber,
-        })),
-      },
-      select: {
-        documentId: true,
-        pageNumber: true,
-        ocrText: true,
-      },
-    });
-    for (const page of matchedPages) {
-      if (page.ocrText) {
-        pageTextByKey.set(
-          `${page.documentId}:${page.pageNumber}`,
-          page.ocrText.replace(/\s+/g, ' ').trim().slice(0, 4000),
-        );
-      }
-    }
-  }
 
   let answerText: string;
   if (!aiProvider.isConfigured()) {

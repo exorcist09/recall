@@ -160,11 +160,15 @@ export function DocumentList({
               variant="ghost"
               size="icon"
               onClick={() => deleteDoc.mutate(doc.id)}
-              disabled={deleteDoc.isPending}
+              disabled={deleteDoc.isPending && deleteDoc.variables === doc.id}
               aria-label={`Delete ${doc.title}`}
               title="Delete document"
             >
-              <Trash2 className="h-4 w-4 text-muted hover:text-danger" />
+              {deleteDoc.isPending && deleteDoc.variables === doc.id ? (
+                <Loader2 className="h-4 w-4 animate-spin text-muted" />
+              ) : (
+                <Trash2 className="h-4 w-4 text-muted hover:text-danger" />
+              )}
             </Button>
           </div>
         </li>

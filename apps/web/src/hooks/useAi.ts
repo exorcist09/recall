@@ -73,7 +73,20 @@ export function useDeleteConversation() {
   return useMutation({
     mutationFn: (conversationId: string) =>
       apiRequest<{ ok: boolean }>(`/ai/conversations/${conversationId}`, { method: 'DELETE' }),
-    onSuccess: () => {
+    onMutate: async (conversationId) => {
+      await queryClient.cancelQueries({ queryKey: ['ai', 'conversations'] });
+      const prevConversations = queryClient.getQueryData<ConversationDto[]>(['ai', 'conversations']);
+      queryClient.setQueryData<ConversationDto[]>(['ai', 'conversations'], (old = []) =>
+        old.filter((c) => c.id !== conversationId),
+      );
+      return { prevConversations };
+    },
+    onError: (_err, _conversationId, context) => {
+      if (context?.prevConversations) {
+        queryClient.setQueryData(['ai', 'conversations'], context.prevConversations);
+      }
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['ai', 'conversations'] });
     },
   });

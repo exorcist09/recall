@@ -20,7 +20,9 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { RecallLogo } from '@/components/RecallLogo';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useCurrentUser, useLogout } from '@/hooks/useAuth';
 import { useBookmarks, useDeleteBookmark } from '@/hooks/useBookmarks';
 import { useDocuments } from '@/hooks/useDocuments';
@@ -62,11 +64,53 @@ export function WorkspaceShell() {
   const deleteBookmark = useDeleteBookmark();
 
   const [newFolderName, setNewFolderName] = useState('');
+  const [signOutModalOpen, setSignOutModalOpen] = useState(false);
 
   if (userLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-muted">
-        Loading workspace...
+      <div
+        className="flex min-h-screen bg-canvas"
+        role="status"
+        aria-busy="true"
+        aria-label="Loading workspace"
+      >
+        <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-border bg-surface p-4 md:flex">
+          <div className="space-y-6">
+            <Skeleton className="h-9 w-32 rounded-lg" />
+            <div className="space-y-2">
+              <Skeleton className="h-9 w-full rounded-md" />
+              <Skeleton className="h-9 w-full rounded-md" />
+              <Skeleton className="h-9 w-full rounded-md" />
+              <Skeleton className="h-9 w-full rounded-md" />
+            </div>
+            <div className="space-y-2 border-t border-border pt-4">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-7 w-full rounded-md" />
+              <Skeleton className="h-7 w-full rounded-md" />
+              <Skeleton className="h-8 w-full rounded-md" />
+            </div>
+          </div>
+          <div className="space-y-2.5 border-t border-border pt-3">
+            <Skeleton className="h-12 w-full rounded-md" />
+            <Skeleton className="h-8 w-full rounded-md" />
+          </div>
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="flex items-center justify-between border-b border-border bg-surface px-4 py-3 sm:px-6">
+            <Skeleton className="h-5 w-28" />
+            <Skeleton className="h-8 w-28 rounded-md" />
+          </header>
+          <main className="flex-1 space-y-6 p-4 sm:p-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Skeleton className="h-24 rounded-lg" />
+              <Skeleton className="h-24 rounded-lg" />
+              <Skeleton className="h-24 rounded-lg" />
+              <Skeleton className="h-24 rounded-lg" />
+            </div>
+            <Skeleton className="h-64 w-full rounded-lg" />
+          </main>
+        </div>
       </div>
     );
   }
@@ -218,7 +262,12 @@ export function WorkspaceShell() {
           </div>
         </div>
 
-        <Button variant="outline" size="sm" onClick={handleSignOut} className="w-full justify-start">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setSignOutModalOpen(true)}
+          className="w-full justify-start"
+        >
           <LogOut className="h-4 w-4" /> Sign out
         </Button>
       </div>
@@ -298,9 +347,14 @@ export function WorkspaceShell() {
                     variant="ghost"
                     size="icon"
                     aria-label="Remove bookmark"
+                    disabled={deleteBookmark.isPending && deleteBookmark.variables === b.id}
                     onClick={() => deleteBookmark.mutate(b.id)}
                   >
-                    <Trash2 className="h-4 w-4 text-muted hover:text-danger" />
+                    {deleteBookmark.isPending && deleteBookmark.variables === b.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-muted" />
+                    ) : (
+                      <Trash2 className="h-4 w-4 text-muted hover:text-danger" />
+                    )}
                   </Button>
                 </li>
               ))}
@@ -318,6 +372,36 @@ export function WorkspaceShell() {
         folders={folders.data ?? []}
         defaultFolderId={selectedFolderId}
       />
+
+      <Dialog open={signOutModalOpen} onOpenChange={setSignOutModalOpen}>
+        <DialogContent>
+          <DialogTitle>Sign out</DialogTitle>
+          <DialogDescription>Are you sure you want to sign out?</DialogDescription>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setSignOutModalOpen(false)}
+              disabled={logout.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => void handleSignOut()}
+              disabled={logout.isPending}
+            >
+              {logout.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Signing out...
+                </>
+              ) : (
+                'Sign out'
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
