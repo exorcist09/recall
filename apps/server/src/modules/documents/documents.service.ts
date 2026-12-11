@@ -92,8 +92,9 @@ export async function uploadDocument(params: {
   file: Express.Multer.File;
   title?: string;
   folderId?: string | null;
+  process?: boolean;
 }): Promise<DocumentDto> {
-  const { userId, file, title, folderId } = params;
+  const { userId, file, title, folderId, process = true } = params;
 
   if (!file || file.size === 0 || !file.buffer?.length) {
     throw new AppError(400, 'EMPTY_FILE', 'Uploaded file is empty');
@@ -141,7 +142,9 @@ export async function uploadDocument(params: {
 
   try {
     await storageService.uploadBuffer(storageKey, file.buffer, 'application/pdf');
-    await enqueueOcrJob({ documentId, userId, storageKey });
+    if (process) {
+      await enqueueOcrJob({ documentId, userId, storageKey });
+    }
   } catch (err) {
     // Roll back both storage object and database row on incomplete upload/queue failure
     await storageService.deleteObject(storageKey).catch(() => undefined);

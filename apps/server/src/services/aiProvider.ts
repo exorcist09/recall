@@ -1,5 +1,4 @@
-import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages';
-import { ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings } from '@langchain/google-genai';
+import { GoogleGenAI } from '@google/genai';
 import { getEnv } from '../config/env.js';
 
 export interface AiChatMessage {
@@ -20,55 +19,68 @@ export interface AiProvider {
 }
 
 export const EMBEDDING_DIMENSIONS = 768;
+const EMBEDDING_MODEL = 'gemini-embedding-001';
+const CHAT_MODEL = 'gemini-2.5-flash';
+const EMBEDDING_BATCH_SIZE = 100;
 
 export class GeminiAiProvider implements AiProvider {
   readonly name = 'gemini';
-  private embeddingsClient: GoogleGenerativeAIEmbeddings | null = null;
-  private chatClient: ChatGoogleGenerativeAI | null = null;
+  private client: GoogleGenAI | null = null;
 
   isConfigured(): boolean {
     return getEnv().GEMINI_API_KEY.trim().length > 0;
   }
 
-  private getEmbeddingsClient(): GoogleGenerativeAIEmbeddings {
+  private getClient(): GoogleGenAI {
     const apiKey = getEnv().GEMINI_API_KEY.trim();
     if (!apiKey) {
       throw new Error('GEMINI_API_KEY is not configured');
     }
-    if (!this.embeddingsClient) {
-      this.embeddingsClient = new GoogleGenerativeAIEmbeddings({
-        apiKey,
-        model: 'text-embedding-004',
-      });
+    if (!this.client) {
+      this.client = new GoogleGenAI({ apiKey });
     }
-    return this.embeddingsClient;
+    return this.client;
   }
 
-  private getChatClient(): ChatGoogleGenerativeAI {
-    const apiKey = getEnv().GEMINI_API_KEY.trim();
-    if (!apiKey) {
-      throw new Error('GEMINI_API_KEY is not configured');
+  private async embedBatch(texts: string[]): Promise<number[][]> {
+    const client = this.getClient();
+    const response = await client.models.embedContent({
+      model: EMBEDDING_MODEL,
+      contents: texts,
+      config: {
+        outputDimensionality: EMBEDDING_DIMENSIONS,
+      },
+    });
+
+    const vectors = (response.embeddings ?? []).map((item) => item.values ?? []);
+    if (vectors.length !== texts.length) {
+      throw new Error(`Expected ${texts.length} embeddings, received ${vectors.length}`);
     }
-    if (!this.chatClient) {
-      this.chatClient = new ChatGoogleGenerativeAI({
-        apiKey,
-        model: 'gemini-2.5-flash',
-        temperature: 0.2,
-        maxOutputTokens: 1500,
-      });
+    for (const vec of vectors) {
+      if (vec.length !== EMBEDDING_DIMENSIONS) {
+        throw new Error(`Expected ${EMBEDDING_DIMENSIONS}-dim embedding, received ${vec.length}`);
+      }
     }
-    return this.chatClient;
+    return vectors;
   }
 
   async embedTexts(texts: string[]): Promise<number[][]> {
     if (texts.length === 0) return [];
-    const client = this.getEmbeddingsClient();
-    return client.embedDocuments(texts);
+    const results: number[][] = [];
+    for (let i = 0; i < texts.length; i += EMBEDDING_BATCH_SIZE) {
+      const slice = texts.slice(i, i + EMBEDDING_BATCH_SIZE);
+      const batchVectors = await this.embedBatch(slice);
+      results.push(...batchVectors);
+    }
+    return results;
   }
 
   async embedQuery(text: string): Promise<number[]> {
-    const client = this.getEmbeddingsClient();
-    return client.embedQuery(text);
+    const [vector] = await this.embedBatch([text]);
+    if (!vector) {
+      throw new Error('Failed to generate query embedding');
+    }
+    return vector;
   }
 
   async generateAnswer(params: {
@@ -76,23 +88,29 @@ export class GeminiAiProvider implements AiProvider {
     history: AiChatMessage[];
     question: string;
   }): Promise<string> {
-    const client = this.getChatClient();
-    const messages = [
-      new SystemMessage(params.systemPrompt),
-      ...params.history.map((m) =>
-        m.role === 'user' ? new HumanMessage(m.content) : new AIMessage(m.content),
-      ),
-      new HumanMessage(params.question),
+    const client = this.getClient();
+    const contents = [
+      ...params.history.map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }],
+      })),
+      {
+        role: 'user',
+        parts: [{ text: params.question }],
+      },
     ];
 
-    const response = await client.invoke(messages);
-    if (typeof response.content === 'string') {
-      return response.content;
-    }
-    return response.content
-      .map((part) => (typeof part === 'string' ? part : 'text' in part ? String(part.text) : ''))
-      .join('')
-      .trim();
+    const response = await client.models.generateContent({
+      model: CHAT_MODEL,
+      contents,
+      config: {
+        systemInstruction: params.systemPrompt,
+        temperature: 0.2,
+        maxOutputTokens: 1500,
+      },
+    });
+
+    return (response.text ?? '').trim();
   }
 }
 

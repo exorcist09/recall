@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { loginSchema, registerSchema, type LoginInput, type RegisterInput } from '@recall/validators';
+import { RecallLogo } from '@/components/RecallLogo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -54,8 +55,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-12">
       <div className="w-full max-w-md space-y-6">
-        <div className="space-y-1 text-center">
-          <p className="text-xs font-semibold uppercase tracking-widest text-accent">Recall</p>
+        <div className="space-y-2 text-center">
+          <RecallLogo size="lg" centered />
           <h1 className="text-2xl font-semibold tracking-tight text-ink">
             {isRegister ? 'Create your workspace' : 'Sign in to Recall'}
           </h1>
@@ -123,7 +124,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
               {serverError && (
                 <div
                   role="alert"
-                  className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+                  className="rounded-md border border-red-500/30 bg-red-950/50 px-3 py-2 text-xs text-red-300"
                 >
                   {serverError}
                 </div>

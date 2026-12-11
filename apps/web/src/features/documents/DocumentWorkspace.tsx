@@ -70,9 +70,13 @@ export function DocumentWorkspace({
   const handleAskDoc = async (e: FormEvent) => {
     e.preventDefault();
     if (!question.trim()) return;
-    const res = await askAi.mutateAsync({ question: question.trim(), documentId });
-    setDocAnswer(res.assistantMessage.content);
-    setQuestion('');
+    try {
+      const res = await askAi.mutateAsync({ question: question.trim(), documentId });
+      setDocAnswer(res.assistantMessage.content);
+      setQuestion('');
+    } catch {
+      // Error surfaced via askAi.error
+    }
   };
 
   return (
@@ -210,6 +214,12 @@ export function DocumentWorkspace({
                     {askAi.isPending ? 'Thinking...' : 'Ask about this document'}
                   </Button>
                 </form>
+
+                {askAi.error && (
+                  <p role="alert" className="rounded-md border border-red-500/30 bg-red-950/50 px-3 py-2 text-xs text-red-300">
+                    {askAi.error instanceof Error ? askAi.error.message : 'Failed to ask about this document'}
+                  </p>
+                )}
 
                 {docAnswer && (
                   <Card>

@@ -26,6 +26,7 @@ export function UploadDialog({
   const [title, setTitle] = useState('');
   const [folderId, setFolderId] = useState<string>(defaultFolderId ?? '');
   const [localError, setLocalError] = useState<string | null>(null);
+  const [uploadingMode, setUploadingMode] = useState<'only' | 'process' | null>(null);
 
   const handleFilePick = (picked: File | null) => {
     setLocalError(null);
@@ -47,18 +48,19 @@ export function UploadDialog({
     }
   };
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const runUpload = async (shouldProcess: boolean) => {
     if (!file) {
       setLocalError('Select a PDF file first.');
       return;
     }
 
+    setUploadingMode(shouldProcess ? 'process' : 'only');
     try {
       await upload.mutateAsync({
         file,
         title: title.trim() || undefined,
         folderId: folderId || null,
+        process: shouldProcess,
       });
       setFile(null);
       setTitle('');
@@ -66,7 +68,14 @@ export function UploadDialog({
       onOpenChange(false);
     } catch {
       // Handled via upload.error
+    } finally {
+      setUploadingMode(null);
     }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    await runUpload(true);
   };
 
   const errorMessage =
@@ -82,7 +91,7 @@ export function UploadDialog({
       <DialogContent>
         <DialogTitle>Upload scanned PDF</DialogTitle>
         <DialogDescription>
-          Stored privately in Supabase Storage and queued for OCR and vector indexing.
+          Stored privately in Supabase Storage. Upload only, or queue immediately for OCR and vector indexing.
         </DialogDescription>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
@@ -146,12 +155,20 @@ export function UploadDialog({
             </p>
           )}
 
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={upload.isPending || !file}
+              onClick={() => void runUpload(false)}
+            >
+              {upload.isPending && uploadingMode === 'only' ? 'Uploading...' : 'Upload only'}
+            </Button>
             <Button type="submit" disabled={upload.isPending || !file}>
-              {upload.isPending ? 'Uploading...' : 'Upload & process'}
+              {upload.isPending && uploadingMode === 'process' ? 'Uploading...' : 'Upload & process'}
             </Button>
           </div>
         </form>

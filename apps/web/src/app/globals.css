@@ -3,15 +3,16 @@
 @tailwind utilities;
 
 :root {
-  --bg-canvas: 36 20% 97%;
-  --bg-surface: 0 0% 100%;
-  --bg-subtle: 36 14% 93%;
-  --text-primary: 24 10% 10%;
-  --text-muted: 24 6% 42%;
-  --accent: 174 75% 26%;
+  --bg-canvas: 0 0% 0%;
+  --bg-surface: 0 0% 6%;
+  --bg-subtle: 0 0% 12%;
+  --text-primary: 0 0% 96%;
+  --text-muted: 0 0% 62%;
+  --accent: 174 70% 38%;
   --accent-foreground: 0 0% 100%;
-  --border-default: 30 12% 86%;
-  --danger: 0 72% 48%;
+  --border-default: 0 0% 18%;
+  --danger: 0 78% 58%;
+  color-scheme: dark;
 }
 
 html,

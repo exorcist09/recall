@@ -12,10 +12,12 @@ import {
   Search,
   Trash2,
   Upload,
+  User as UserIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { RecallLogo } from '@/components/RecallLogo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCurrentUser, useLogout } from '@/hooks/useAuth';
@@ -31,7 +33,6 @@ import { SearchPanel } from '../search/SearchPanel';
 
 const NAV_ITEMS: Array<{ id: WorkspaceTab; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
-  { id: 'library', label: 'Library', icon: BookOpen },
   { id: 'search', label: 'Search', icon: Search },
   { id: 'assistant', label: 'AI Assistant', icon: MessageSquare },
   { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark },
@@ -89,11 +90,8 @@ export function WorkspaceShell() {
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between p-4">
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-accent">Recall</p>
-            <p className="text-xs text-muted">{user.name}</p>
-          </div>
+        <div className="flex items-center justify-between px-1">
+          <RecallLogo />
         </div>
 
         <nav aria-label="Workspace sections" className="space-y-1">
@@ -127,11 +125,14 @@ export function WorkspaceShell() {
               setSelectedFolderId(null);
               setActiveTab('library');
             }}
-            className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs ${
-              selectedFolderId === null ? 'bg-subtle font-semibold text-ink' : 'text-muted hover:text-ink'
+            className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs ${
+              activeTab === 'library' && selectedFolderId === null
+                ? 'bg-accent font-semibold text-accent-foreground'
+                : 'text-muted hover:bg-subtle hover:text-ink'
             }`}
           >
-            <span>All documents</span>
+            <BookOpen className="h-3.5 w-3.5" />
+            <span>Library</span>
           </button>
 
           <ul className="space-y-1">
@@ -143,9 +144,9 @@ export function WorkspaceShell() {
                     setActiveTab('library');
                   }}
                   className={`flex flex-1 items-center justify-between truncate rounded-md px-2.5 py-1.5 text-xs ${
-                    selectedFolderId === folder.id
-                      ? 'bg-subtle font-semibold text-ink'
-                      : 'text-muted hover:text-ink'
+                    activeTab === 'library' && selectedFolderId === folder.id
+                      ? 'bg-accent font-semibold text-accent-foreground'
+                      : 'text-muted hover:bg-subtle hover:text-ink'
                   }`}
                 >
                   <span className="truncate">{folder.name}</span>
@@ -180,9 +181,24 @@ export function WorkspaceShell() {
         </div>
       </div>
 
-      <Button variant="outline" size="sm" onClick={handleSignOut} className="w-full justify-start">
-        <LogOut className="h-4 w-4" /> Sign out
-      </Button>
+      <div className="space-y-2.5 border-t border-border pt-3">
+        <div className="flex items-center gap-2.5 rounded-md bg-subtle/60 px-2.5 py-2">
+          <span
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent ring-1 ring-accent/25"
+            aria-hidden="true"
+          >
+            <UserIcon className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-ink">{user.name}</p>
+            <p className="truncate text-[11px] text-muted">{user.email}</p>
+          </div>
+        </div>
+
+        <Button variant="outline" size="sm" onClick={handleSignOut} className="w-full justify-start">
+          <LogOut className="h-4 w-4" /> Sign out
+        </Button>
+      </div>
     </div>
   );
 
@@ -215,7 +231,11 @@ export function WorkspaceShell() {
             >
               <Menu className="h-4 w-4" />
             </Button>
-            <h1 className="text-base font-semibold capitalize text-ink">{activeTab}</h1>
+            <h1 className="text-base font-semibold capitalize text-ink">
+              {activeTab === 'library'
+                ? (folders.data?.find((f) => f.id === selectedFolderId)?.name ?? 'Library')
+                : activeTab}
+            </h1>
           </div>
 
           <Button size="sm" onClick={() => setUploadModalOpen(true)}>

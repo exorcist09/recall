@@ -51,8 +51,15 @@ documentsRouter.post('/upload', upload.single('file'), async (req: Authenticated
     typeof req.body.folderId === 'string' && req.body.folderId.length > 0
       ? req.body.folderId
       : null;
+  const shouldProcess = req.body.process !== 'false';
 
-  const doc = await uploadDocument({ userId, file: req.file, title, folderId });
+  const doc = await uploadDocument({
+    userId,
+    file: req.file,
+    title,
+    folderId,
+    process: shouldProcess,
+  });
   res.status(201).json({ document: doc });
 });
 

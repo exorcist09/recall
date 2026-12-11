@@ -43,11 +43,17 @@ export function useDocumentDetail(documentId: string) {
 export function useUploadDocument() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { file: File; title?: string; folderId?: string | null }) => {
+    mutationFn: async (input: {
+      file: File;
+      title?: string;
+      folderId?: string | null;
+      process?: boolean;
+    }) => {
       const form = new FormData();
       form.append('file', input.file);
       if (input.title?.trim()) form.append('title', input.title.trim());
       if (input.folderId) form.append('folderId', input.folderId);
+      if (input.process === false) form.append('process', 'false');
 
       const res = await apiRequest<{ document: DocumentDto }>('/documents/upload', {
         method: 'POST',

@@ -124,13 +124,14 @@ export function DocumentList({
               <Link href={`/documents/${doc.id}`}>Open</Link>
             </Button>
 
-            {doc.status === 'FAILED' && (
+            {(doc.status === 'FAILED' || doc.status === 'PENDING') && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => reprocess.mutate(doc.id)}
                 disabled={reprocess.isPending}
-                aria-label={`Reprocess ${doc.title}`}
+                aria-label={doc.status === 'PENDING' ? `Process ${doc.title}` : `Reprocess ${doc.title}`}
+                title={doc.status === 'PENDING' ? 'Run OCR & index' : 'Retry OCR & index'}
               >
                 <RefreshCw className="h-3.5 w-3.5" />
               </Button>

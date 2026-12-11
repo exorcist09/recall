@@ -39,7 +39,27 @@ export function useAskAssistant() {
         method: 'POST',
         body: JSON.stringify(input),
       }),
-    onSuccess: (data) => {
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData<ConversationDto>(
+        ['ai', 'conversation', data.conversationId],
+        (prev) => {
+          if (!prev) {
+            return {
+              id: data.conversationId,
+              title: variables.question.slice(0, 80),
+              documentId: variables.documentId ?? null,
+              createdAt: data.userMessage.createdAt,
+              updatedAt: data.assistantMessage.createdAt,
+              messages: [data.userMessage, data.assistantMessage],
+            };
+          }
+          return {
+            ...prev,
+            updatedAt: data.assistantMessage.createdAt,
+            messages: [...(prev.messages ?? []), data.userMessage, data.assistantMessage],
+          };
+        },
+      );
       void queryClient.invalidateQueries({ queryKey: ['ai', 'conversations'] });
       void queryClient.invalidateQueries({
         queryKey: ['ai', 'conversation', data.conversationId],
