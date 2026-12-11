@@ -1,11 +1,13 @@
 
 <div align="center">
 
-# Recall
+<img src="./apps/web/public/recall-logo.png" alt="Recall" height="72" />
+
+<br/>
 
 **AI-powered document management and knowledge retrieval**
 
-Recall is a document-first intelligence and retrieval workspace for scanned PDFs. It combines private Supabase Storage, Supabase PostgreSQL with pgvector and full-text search, BullMQ/Redis background OCR workers, and AI-powered RAG with page-level citations.
+
 
 </div>
 
